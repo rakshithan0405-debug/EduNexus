@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Instructors – EduNexus</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); z-index:200; align-items:center; justify-content:center; }
+    .modal-overlay.open { display:flex; }
+    .modal { background:var(--card); border:1px solid var(--border); border-radius:var(--radius-lg); padding:28px; width:440px; max-width:calc(100vw - 40px); animation:fadeUp 0.25s ease; }
+    .modal-title { font-family:var(--font-head); font-size:1.05rem; font-weight:700; margin-bottom:20px; }
+    .modal-actions { display:flex; gap:10px; margin-top:18px; justify-content:flex-end; }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">🎓</div>
+      <div class="brand-text"><div class="brand-name">EduNexus</div><div class="brand-sub">Admin Panel</div></div>
+    </div>
+    <nav>
+      <div class="sidebar-section">Main Menu</div>
+      <a href="index.html"><span class="nav-icon">🏠</span> Dashboard</a>
+      <a href="students.html"><span class="nav-icon">🎓</span> Students</a>
+      <a href="instructors.html" class="active"><span class="nav-icon">👨‍🏫</span> Instructors</a>
+      <a href="courses.html"><span class="nav-icon">📖</span> Courses</a>
+      <a href="enrollments.html"><span class="nav-icon">📋</span> Enrollments</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="advanced.html"><span class="nav-icon">🔬</span> SQL Queries</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="login.html" onclick="localStorage.removeItem('lcms_user');localStorage.removeItem('lcms_admin')">🚪 Logout</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title">Instructors</div>
+        <div class="page-subtitle">Manage your teaching faculty</div>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-icon">➕</div> Add New Instructor</div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Full Name *</label><input type="text" id="name" placeholder="e.g. Dr. Ramesh Kumar"/></div>
+        <div class="form-group"><label>Email *</label><input type="email" id="email" placeholder="e.g. ramesh@edu.com"/></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="phone" placeholder="e.g. 9876543210"/></div>
+        <div class="form-group"><label>Specialization</label><input type="text" id="specialization" placeholder="e.g. Web Development"/></div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-primary" onclick="add()">➕ Add Instructor</button>
+        <button class="btn btn-gray" onclick="clearForm()">✖ Clear</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-icon">👨‍🏫</div> All Instructors</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Specialization</th><th>Actions</th></tr></thead>
+          <tbody id="tbody"><tr class="empty-row"><td colspan="6">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Edit Instructor</div>
+    <input type="hidden" id="edit_id"/>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+      <div class="form-group"><label>Full Name *</label><input type="text" id="edit_name"/></div>
+      <div class="form-group"><label>Email *</label><input type="email" id="edit_email"/></div>
+      <div class="form-group"><label>Phone</label><input type="text" id="edit_phone"/></div>
+      <div class="form-group"><label>Specialization</label><input type="text" id="edit_spec"/></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-gray" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()">💾 Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API="http://localhost:3000/api";
+  const _u=JSON.parse(localStorage.getItem("lcms_user")||'{}'); if(!_u||_u.role!=="admin"){location.href="login.html";}
+  function showAlert(msg,type){const el=document.getElementById("alert");el.textContent=msg;el.className="alert alert-"+type;el.style.display="block";setTimeout(()=>el.style.display="none",3500);}
+  async function load(){
+    const r=await (await fetch(API+"/instructors")).json();
+    const tb=document.getElementById("tbody");
+    if(!r.data||!r.data.length){tb.innerHTML='<tr class="empty-row"><td colspan="6">No instructors yet.</td></tr>';return;}
+    tb.innerHTML=r.data.map((ins,i)=>`
+      <tr>
+        <td>${i+1}</td>
+        <td><strong>${ins.name}</strong></td>
+        <td>${ins.email}</td>
+        <td>${ins.phone||"–"}</td>
+        <td><span class="badge badge-info">${ins.specialization||"–"}</span></td>
+        <td style="display:flex;gap:6px;">
+          <button class="btn btn-warning btn-sm" onclick="openEdit(${ins.instructor_id},'${ins.name.replace(/'/g,"\\'")}','${ins.email}','${ins.phone||""}','${ins.specialization||""}')">✏️ Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="del(${ins.instructor_id})">🗑 Delete</button>
+        </td>
+      </tr>`).join("");
+  }
+  async function add(){
+    const name=document.getElementById("name").value.trim();
+    const email=document.getElementById("email").value.trim();
+    const phone=document.getElementById("phone").value.trim();
+    const specialization=document.getElementById("specialization").value.trim();
+    if(!name||!email){showAlert("❌ Name and Email required!","error");return;}
+    const r=await (await fetch(API+"/instructors",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,phone,specialization})})).json();
+    if(r.success){showAlert("✅ Instructor added!","success");clearForm();load();}
+    else showAlert("❌ "+(r.message||r.error),"error");
+  }
+  async function del(id){
+    if(!confirm("Delete this instructor?")) return;
+    const r=await (await fetch(API+"/instructors/"+id,{method:"DELETE"})).json();
+    if(r.success){showAlert("✅ Deleted!","success");load();}
+    else showAlert("❌ "+r.message,"error");
+  }
+  function openEdit(id,name,email,phone,spec){
+    document.getElementById("edit_id").value=id;
+    document.getElementById("edit_name").value=name;
+    document.getElementById("edit_email").value=email;
+    document.getElementById("edit_phone").value=phone;
+    document.getElementById("edit_spec").value=spec;
+    document.getElementById("editModal").classList.add("open");
+  }
+  async function saveEdit(){
+    const id=document.getElementById("edit_id").value;
+    const body={name:document.getElementById("edit_name").value.trim(),email:document.getElementById("edit_email").value.trim(),phone:document.getElementById("edit_phone").value.trim(),specialization:document.getElementById("edit_spec").value.trim()};
+    const r=await (await fetch(API+"/instructors/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json();
+    if(r.success){showAlert("✅ Updated!","success");closeModal();load();}
+    else showAlert("❌ "+r.message,"error");
+  }
+  function closeModal(){document.getElementById("editModal").classList.remove("open");}
+  function clearForm(){["name","email","phone","specialization"].forEach(id=>document.getElementById(id).value="");}
+  window.onload=load;
+</script>
+</body>
+</html>

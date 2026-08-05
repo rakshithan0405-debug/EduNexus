@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Dashboard – EduNexus</title>
+<link rel="stylesheet" href="styles.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="wrapper">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">🎓</div>
+      <div class="brand-text"><span class="brand-name">EduNexus</span><span class="brand-sub">LMS Platform</span></div>
+    </div>
+    <nav>
+      <div class="sidebar-section">Main Menu</div>
+      <a href="index.html" class="active"><span class="nav-icon">◈</span> Dashboard</a>
+      <a href="students.html"><span class="nav-icon">👤</span> Students</a>
+      <a href="instructors.html"><span class="nav-icon">🎓</span> Instructors</a>
+      <a href="courses.html"><span class="nav-icon">📚</span> Courses</a>
+      <a href="enrollments.html"><span class="nav-icon">📋</span> Enrollments</a>
+      <div class="sidebar-section">Advanced</div>
+      <a href="advanced.html"><span class="nav-icon">⚡</span> SQL Queries</a>
+      <a href="student-portal.html"><span class="nav-icon">🌐</span> Student Portal</a>
+    </nav>
+    <div class="sidebar-footer"><a href="login.html" onclick="localStorage.removeItem('lcms_user');localStorage.removeItem('lcms_admin')"><span class="nav-icon">→</span> Logout</a></div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1>Dashboard</h1>
+        <p><span class="live-dot"></span>Live overview · <span id="dateStr"></span></p>
+      </div>
+      <div class="topbar-right">
+        <div class="user-chip">
+          <div class="user-avatar" id="avatarEl">AD</div>
+          <span id="adminName">Admin</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="welcome-banner">
+      <div class="welcome-text">
+        <h2>Welcome back, <span id="welcomeName">Admin</span>! 👋</h2>
+        <p>Your learning platform is running smoothly. Track students, courses, and enrollments all from here.</p>
+      </div>
+      <div class="welcome-emoji">🚀</div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue">👤</div>
+        <div class="stat-info"><h3 id="total_students">—</h3><p>Students</p><div class="stat-trend up" id="stu_trend">↑ Loading…</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon teal">🎓</div>
+        <div class="stat-info"><h3 id="total_instructors">—</h3><p>Instructors</p></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon amber">📚</div>
+        <div class="stat-info"><h3 id="total_courses">—</h3><p>Courses</p></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green">📋</div>
+        <div class="stat-info"><h3 id="total_enrollments">—</h3><p>Enrollments</p><div class="stat-trend up" id="enr_trend">↑ Loading…</div></div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:16px">
+      <div class="card" style="margin-bottom:0">
+        <div class="card-header">
+          <div class="card-title"><div class="card-title-icon">📊</div> Enrollment Status</div>
+        </div>
+        <div class="chart-container" style="height:200px"><canvas id="statusChart"></canvas></div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <div class="card-header">
+          <div class="card-title"><div class="card-title-icon">📈</div> Enrollments per Course</div>
+        </div>
+        <div class="chart-container" style="height:200px"><canvas id="courseChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2-1">
+      <div class="card" style="margin-bottom:0">
+        <div class="card-header">
+          <div class="card-title"><div class="card-title-icon">🕒</div> Recent Enrollments</div>
+          <a href="enrollments.html" style="font-size:0.77rem;color:var(--p-lt);text-decoration:none;font-weight:600">View all →</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Course</th><th>Date</th><th>Status</th></tr></thead>
+            <tbody id="recentEnrollments"><tr class="empty-row"><td colspan="4">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card" style="margin-bottom:0">
+          <div class="card-header"><div class="card-title"><div class="card-title-icon">⚡</div> Quick Actions</div></div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <a href="students.html" class="quick-link"><div class="quick-link-icon" style="background:rgba(124,58,237,0.14)">👤</div> Add Student</a>
+            <a href="instructors.html" class="quick-link"><div class="quick-link-icon" style="background:rgba(34,211,238,0.12)">🎓</div> Add Instructor</a>
+            <a href="courses.html" class="quick-link"><div class="quick-link-icon" style="background:rgba(245,158,11,0.12)">📚</div> Add Course</a>
+            <a href="enrollments.html" class="quick-link"><div class="quick-link-icon" style="background:rgba(16,185,129,0.12)">📋</div> Enroll Student</a>
+            <a href="advanced.html" class="quick-link"><div class="quick-link-icon" style="background:rgba(139,92,246,0.12)">⚡</div> SQL Queries</a>
+            <a href="student-portal.html" class="quick-link"><div class="quick-link-icon" style="background:rgba(244,63,94,0.12)">🌐</div> Student Portal</a>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-header"><div class="card-title"><div class="card-title-icon">📊</div> Enrollment Breakdown</div></div>
+          <div id="progressBars">
+            <div class="progress-bar-wrap">
+              <div class="progress-label"><span>Active</span><span id="pActive">—</span></div>
+              <div class="progress-track"><div class="progress-fill" id="fillActive" style="width:0%;background:var(--emerald)"></div></div>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-label"><span>Completed</span><span id="pCompleted">—</span></div>
+              <div class="progress-track"><div class="progress-fill" id="fillCompleted" style="width:0%;background:var(--p-lt)"></div></div>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-label"><span>Dropped</span><span id="pDropped">—</span></div>
+              <div class="progress-track"><div class="progress-fill" id="fillDropped" style="width:0%;background:var(--rose)"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+Chart.defaults.color='#a0aec0';
+Chart.defaults.borderColor='rgba(255,255,255,0.04)';
+const API="http://localhost:3000/api";
+const _u=JSON.parse(localStorage.getItem("lcms_user")||'{}');
+if(!_u||_u.role!=="admin"){location.href="login.html";}
+const name=_u.username||"Admin";
+document.getElementById("adminName").textContent=name;
+document.getElementById("welcomeName").textContent=name;
+document.getElementById("avatarEl").textContent=name.charAt(0).toUpperCase();
+document.getElementById("dateStr").textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+
+window.onload=async function(){
+  try{
+    const d=(await(await fetch(API+"/dashboard")).json()).data;
+    ["total_students","total_instructors","total_courses","total_enrollments"].forEach(id=>{
+      const el=document.getElementById(id);
+      const target=parseInt(d[id])||0;
+      let c=0;const step=Math.ceil(target/30);
+      const iv=setInterval(()=>{c=Math.min(c+step,target);el.textContent=c;if(c>=target)clearInterval(iv);},40);
+    });
+    document.getElementById("stu_trend").textContent="↑ "+d.total_students+" registered";
+    document.getElementById("enr_trend").textContent="↑ "+d.total_enrollments+" total";
+  }catch(e){}
+
+  try{
+    const en=(await(await fetch(API+"/enrollments")).json()).data||[];
+    const tb=document.getElementById("recentEnrollments");
+    if(!en.length){tb.innerHTML='<tr class="empty-row"><td colspan="4">No enrollments yet.</td></tr>';}
+    else{
+      const COLORS=['#7c3aed','#22d3ee','#f59e0b','#10b981','#f43f5e','#8b5cf6','#38bdf8'];
+      tb.innerHTML=en.slice(0,7).map((e,i)=>{
+        const init=e.student_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+        return `<tr>
+          <td><div style="display:flex;align-items:center;gap:9px">
+            <div style="width:28px;height:28px;border-radius:50%;background:${COLORS[i%COLORS.length]};display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:800;flex-shrink:0">${init}</div>
+            <strong>${e.student_name}</strong>
+          </div></td>
+          <td>${e.course_name}</td>
+          <td style="color:var(--text-3)">${e.enrollment_date?e.enrollment_date.slice(0,10):'—'}</td>
+          <td><span class="badge badge-${e.status.toLowerCase()}">${e.status}</span></td>
+        </tr>`;
+      }).join('');
+    }
+    const active=en.filter(e=>e.status==='Active').length;
+    const completed=en.filter(e=>e.status==='Completed').length;
+    const dropped=en.filter(e=>e.status==='Dropped').length;
+    const total=en.length||1;
+
+    new Chart(document.getElementById("statusChart"),{
+      type:'doughnut',
+      data:{labels:['Active','Completed','Dropped'],datasets:[{
+        data:[active,completed,dropped],
+        backgroundColor:['rgba(16,185,129,0.85)','rgba(124,58,237,0.85)','rgba(244,63,94,0.85)'],
+        borderColor:'transparent',borderWidth:0,hoverOffset:8
+      }]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'68%',
+        plugins:{legend:{position:'right',labels:{font:{size:11},padding:16,color:'#a0aec0'}}},
+        animation:{duration:1000}}
+    });
+
+    document.getElementById("pActive").textContent=active;
+    document.getElementById("pCompleted").textContent=completed;
+    document.getElementById("pDropped").textContent=dropped;
+    setTimeout(()=>{
+      document.getElementById("fillActive").style.width=Math.round(active/total*100)+'%';
+      document.getElementById("fillCompleted").style.width=Math.round(completed/total*100)+'%';
+      document.getElementById("fillDropped").style.width=Math.round(dropped/total*100)+'%';
+    },300);
+
+    const cMap={};
+    en.forEach(e=>{cMap[e.course_name]=(cMap[e.course_name]||0)+1;});
+    const sorted=Object.entries(cMap).sort((a,b)=>b[1]-a[1]).slice(0,7);
+    new Chart(document.getElementById("courseChart"),{
+      type:'bar',
+      data:{
+        labels:sorted.map(x=>x[0].length>12?x[0].slice(0,10)+'…':x[0]),
+        datasets:[{label:'Enrollments',data:sorted.map(x=>x[1]),
+          backgroundColor:['#7c3aed','#22d3ee','#f59e0b','#10b981','#f43f5e','#8b5cf6','#38bdf8'],
+          borderRadius:8,borderSkipped:false}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{
+          x:{ticks:{font:{size:10},maxRotation:30,color:'#a0aec0'},grid:{display:false}},
+          y:{ticks:{font:{size:10},stepSize:1,color:'#a0aec0'},grid:{color:'rgba(255,255,255,0.04)'},beginAtZero:true}
+        },animation:{duration:900}}
+    });
+  }catch(e){console.error(e)}
+};
+</script>
+</body>
+</html>

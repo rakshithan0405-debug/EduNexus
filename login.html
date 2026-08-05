@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Login – EduNexus</title>
+<link rel="stylesheet" href="styles.css"/>
+</head>
+<body class="login-page">
+<div class="login-card">
+  <div class="login-logo">
+    <div class="login-logo-mark">🎓</div>
+    <h1>EduNexus</h1>
+    <p>Learning Management System</p>
+  </div>
+  <div class="role-tabs">
+    <div class="role-tab active" id="roleAdmin" onclick="selectRole('admin')"><span class="role-icon">🛡️</span>Admin</div>
+    <div class="role-tab" id="roleStudent" onclick="selectRole('student')"><span class="role-icon">🎓</span>Student</div>
+  </div>
+  <div class="auth-tabs">
+    <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">🔑 Login</button>
+    <button class="auth-tab" id="tabSignup" onclick="switchTab('signup')">✦ Sign Up</button>
+  </div>
+  <div id="alert" class="alert"></div>
+  <div id="adminLoginForm" class="form-section active">
+    <div class="form-group" style="margin-bottom:13px"><label>Username</label><input type="text" id="admin_login_username" placeholder="Enter username"/></div>
+    <div class="form-group" style="margin-bottom:18px"><label>Password</label><input type="password" id="admin_login_password" placeholder="Enter password"/></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;font-size:0.88rem" onclick="adminLogin()">Login as Admin →</button>
+    <div class="hint-box">Default: <strong>admin</strong> / <strong>admin123</strong></div>
+  </div>
+  <div id="adminSignupForm" class="form-section">
+    <div class="form-group" style="margin-bottom:12px"><label>Username</label><input type="text" id="admin_signup_username" placeholder="Choose username"/></div>
+    <div class="form-group" style="margin-bottom:12px"><label>Email</label><input type="email" id="admin_signup_email" placeholder="Enter email"/></div>
+    <div class="form-group" style="margin-bottom:12px"><label>Password</label><input type="password" id="admin_signup_password" placeholder="Min 6 chars"/></div>
+    <div class="form-group" style="margin-bottom:18px"><label>Confirm Password</label><input type="password" id="admin_signup_confirm" placeholder="Confirm password"/></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="adminSignup()">Create Admin Account ✦</button>
+  </div>
+  <div id="studentLoginForm" class="form-section">
+    <div class="form-group" style="margin-bottom:13px"><label>Email</label><input type="email" id="student_login_email" placeholder="Your email"/></div>
+    <div class="form-group" style="margin-bottom:18px"><label>Password</label><input type="password" id="student_login_password" placeholder="Your password"/></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="studentLogin()">Login as Student →</button>
+    <div class="hint-box">New here? Switch to <strong>Sign Up</strong> to register.<br/>Existing students: use your email &amp; <strong>student123</strong></div>
+  </div>
+  <div id="studentSignupForm" class="form-section">
+    <div class="form-group" style="margin-bottom:10px"><label>Full Name</label><input type="text" id="stu_signup_name" placeholder="Your full name"/></div>
+    <div class="form-group" style="margin-bottom:10px"><label>Email</label><input type="email" id="stu_signup_email" placeholder="Your email"/></div>
+    <div class="form-group" style="margin-bottom:10px"><label>Phone</label><input type="text" id="stu_signup_phone" placeholder="Phone number"/></div>
+    <div class="form-group" style="margin-bottom:10px"><label>Address</label><input type="text" id="stu_signup_address" placeholder="City, State"/></div>
+    <div class="form-group" style="margin-bottom:10px"><label>Password</label><input type="password" id="stu_signup_password" placeholder="Min 6 chars"/></div>
+    <div class="form-group" style="margin-bottom:18px"><label>Confirm</label><input type="password" id="stu_signup_confirm" placeholder="Confirm password"/></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="studentSignup()">Register as Student 🎓</button>
+  </div>
+</div>
+<script>
+const API="http://localhost:3000/api";
+let currentRole="admin";
+function showAlert(m,t){const el=document.getElementById("alert");el.textContent=m;el.className="alert alert-"+t;el.style.display="block";}
+function selectRole(r){
+  currentRole=r;
+  document.getElementById("roleAdmin").classList.toggle("active",r==="admin");
+  document.getElementById("roleStudent").classList.toggle("active",r==="student");
+  const tab=document.getElementById("tabLogin").classList.contains("active")?"login":"signup";
+  showForms(r,tab);document.getElementById("alert").style.display="none";
+}
+function switchTab(t){
+  document.getElementById("tabLogin").classList.toggle("active",t==="login");
+  document.getElementById("tabSignup").classList.toggle("active",t==="signup");
+  showForms(currentRole,t);document.getElementById("alert").style.display="none";
+}
+function showForms(r,t){
+  ["adminLoginForm","adminSignupForm","studentLoginForm","studentSignupForm"].forEach(id=>document.getElementById(id).classList.remove("active"));
+  if(r==="admin"&&t==="login")document.getElementById("adminLoginForm").classList.add("active");
+  if(r==="admin"&&t==="signup")document.getElementById("adminSignupForm").classList.add("active");
+  if(r==="student"&&t==="login")document.getElementById("studentLoginForm").classList.add("active");
+  if(r==="student"&&t==="signup")document.getElementById("studentSignupForm").classList.add("active");
+}
+async function adminLogin(){
+  const username=document.getElementById("admin_login_username").value.trim();
+  const password=document.getElementById("admin_login_password").value.trim();
+  if(!username||!password){showAlert("Please enter username and password!","error");return;}
+  try{
+    const r=await fetch(API+"/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+    const d=await r.json();
+    if(d.success){
+      localStorage.setItem("lcms_user",JSON.stringify({role:"admin",username:d.username||username}));
+      localStorage.setItem("lcms_admin",JSON.stringify({username:d.username||username}));
+      showAlert("✅ Login successful! Redirecting…","success");
+      setTimeout(()=>location.href="index.html",700);
+    }else showAlert("❌ "+d.message,"error");
+  }catch(e){showAlert("❌ Server error: "+e.message,"error");}
+}
+async function adminSignup(){
+  const username=document.getElementById("admin_signup_username").value.trim();
+  const email=document.getElementById("admin_signup_email").value.trim();
+  const password=document.getElementById("admin_signup_password").value.trim();
+  const confirm=document.getElementById("admin_signup_confirm").value.trim();
+  if(!username||!email||!password||!confirm){showAlert("Please fill all fields!","error");return;}
+  if(password!==confirm){showAlert("❌ Passwords do not match!","error");return;}
+  if(password.length<6){showAlert("❌ Password must be at least 6 characters!","error");return;}
+  try{
+    const r=await fetch(API+"/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password,email})});
+    const d=await r.json();
+    if(d.success){showAlert("✅ Account created! Please login.","success");setTimeout(()=>switchTab("login"),1400);}
+    else showAlert("❌ "+d.message,"error");
+  }catch(e){showAlert("❌ Server error: "+e.message,"error");}
+}
+async function studentLogin(){
+  const email=document.getElementById("student_login_email").value.trim();
+  const password=document.getElementById("student_login_password").value.trim();
+  if(!email||!password){showAlert("Please enter email and password!","error");return;}
+  try{
+    const r=await fetch(API+"/student-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+    const d=await r.json();
+    if(d.success){
+      localStorage.setItem("lcms_user",JSON.stringify({role:"student",student_id:d.student_id,name:d.name,email:d.email}));
+      showAlert("✅ Welcome, "+d.name+"! Redirecting…","success");
+      setTimeout(()=>location.href="student-portal.html",700);
+    }else showAlert("❌ "+d.message,"error");
+  }catch(e){showAlert("❌ Server error: "+e.message,"error");}
+}
+async function studentSignup(){
+  const name=document.getElementById("stu_signup_name").value.trim();
+  const email=document.getElementById("stu_signup_email").value.trim();
+  const phone=document.getElementById("stu_signup_phone").value.trim();
+  const address=document.getElementById("stu_signup_address").value.trim();
+  const password=document.getElementById("stu_signup_password").value.trim();
+  const confirm=document.getElementById("stu_signup_confirm").value.trim();
+  if(!name||!email||!password||!confirm){showAlert("Name, email and password are required!","error");return;}
+  if(password!==confirm){showAlert("❌ Passwords do not match!","error");return;}
+  if(password.length<6){showAlert("❌ Password must be at least 6 characters!","error");return;}
+  try{
+    const r=await fetch(API+"/student-signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,phone,address,password})});
+    const d=await r.json();
+    if(d.success){showAlert("✅ Account created! Please login.","success");setTimeout(()=>switchTab("login"),1400);}
+    else showAlert("❌ "+d.message,"error");
+  }catch(e){showAlert("❌ Server error: "+e.message,"error");}
+}
+document.addEventListener("keypress",e=>{
+  if(e.key!=="Enter")return;
+  const loginV=document.getElementById("tabLogin").classList.contains("active");
+  if(currentRole==="admin") loginV?adminLogin():adminSignup();
+  if(currentRole==="student") loginV?studentLogin():studentSignup();
+});
+</script>
+</body>
+</html>

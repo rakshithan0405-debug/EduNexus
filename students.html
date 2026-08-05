@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Students – EduNexus</title>
+<link rel="stylesheet" href="styles.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+.stu-avatar{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;color:#000;flex-shrink:0}
+.stu-name-cell{display:flex;align-items:center;gap:10px}
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">🎓</div>
+      <div class="brand-text"><span class="brand-name">EduNexus</span><span class="brand-sub">LMS Platform</span></div>
+    </div>
+    <nav>
+      <div class="sidebar-section">Main Menu</div>
+      <a href="index.html"><span class="nav-icon">◈</span> Dashboard</a>
+      <a href="students.html" class="active"><span class="nav-icon">👤</span> Students</a>
+      <a href="instructors.html"><span class="nav-icon">🎓</span> Instructors</a>
+      <a href="courses.html"><span class="nav-icon">📚</span> Courses</a>
+      <a href="enrollments.html"><span class="nav-icon">📋</span> Enrollments</a>
+      <div class="sidebar-section">Advanced</div>
+      <a href="advanced.html"><span class="nav-icon">⚡</span> SQL Queries</a>
+      <a href="student-portal.html"><span class="nav-icon">🌐</span> Student Portal</a>
+    </nav>
+    <div class="sidebar-footer"><a href="login.html" onclick="localStorage.removeItem('lcms_user');localStorage.removeItem('lcms_admin')"><span class="nav-icon">→</span> Logout</a></div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-left"><h1>Students</h1><p>Manage all registered students</p></div>
+      <div class="topbar-right"><div class="user-chip"><div class="user-avatar">AD</div><span>Admin</span></div></div>
+    </div>
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+      <div class="stat-card"><div class="stat-icon amber">👤</div><div class="stat-info"><h3 id="stuCount">—</h3><p>Total Students</p></div></div>
+      <div class="stat-card"><div class="stat-icon green">📞</div><div class="stat-info"><h3 id="stuWith">—</h3><p>With Phone</p></div></div>
+      <div class="stat-card"><div class="stat-icon teal">📍</div><div class="stat-info"><h3 id="stuAddr">—</h3><p>With Address</p></div></div>
+    </div>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <div class="card-header"><div class="card-title"><span class="card-title-icon">+</span> Add New Student</div></div>
+      <div class="form-grid">
+        <div class="form-group"><label>Full Name *</label><input type="text" id="name" placeholder="e.g. Priya Sharma"/></div>
+        <div class="form-group"><label>Email *</label><input type="email" id="email" placeholder="e.g. priya@email.com"/></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="phone" placeholder="e.g. 9876543210"/></div>
+        <div class="form-group"><label>Address</label><input type="text" id="address" placeholder="e.g. Bangalore, KA"/></div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-primary" onclick="addStudent()">+ Add Student</button>
+        <button class="btn btn-gray" onclick="clearForm()">✕ Clear</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-icon">👥</span> All Students</div>
+        <input type="text" id="searchInput" placeholder="🔍  Search students…" oninput="filterTable()" style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-sm);padding:7px 13px;font-family:var(--font);font-size:0.83rem;color:var(--text);outline:none;width:220px;transition:var(--t)" onfocus="this.style.borderColor='var(--p)'" onblur="this.style.borderColor='var(--border)'"/>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Student</th><th>Email</th><th>Phone</th><th>Address</th><th>Actions</th></tr></thead>
+          <tbody id="tbody"><tr class="empty-row"><td colspan="6">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="editModal" class="modal">
+  <div class="modal-box">
+    <h2>✏ Edit Student</h2>
+    <input type="hidden" id="edit_id"/>
+    <div class="form-group" style="margin-bottom:12px"><label>Full Name *</label><input type="text" id="edit_name"/></div>
+    <div class="form-group" style="margin-bottom:12px"><label>Email *</label><input type="email" id="edit_email"/></div>
+    <div class="form-group" style="margin-bottom:12px"><label>Phone</label><input type="text" id="edit_phone"/></div>
+    <div class="form-group" style="margin-bottom:12px"><label>Address</label><input type="text" id="edit_address"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-gray" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+<script>
+const API="http://localhost:3000/api";
+const _u=JSON.parse(localStorage.getItem("lcms_user")||'{}');
+if(!_u||_u.role!=="admin"){location.href="login.html";}
+const COLORS=['#f59e0b','#06b6d4','var(--p-lt)','#34d399','#fb7185','#a78bfa','#fbbf24'];
+let allStudents=[];
+function showAlert(msg,type){const el=document.getElementById("alert");el.textContent=msg;el.className="alert alert-"+type;el.style.display="block";setTimeout(()=>el.style.display="none",3500);}
+function getInitials(name){return name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();}
+async function load(){
+  const r=await(await fetch(API+"/students")).json();
+  allStudents=r.data||[];
+  document.getElementById("stuCount").textContent=allStudents.length;
+  document.getElementById("stuWith").textContent=allStudents.filter(s=>s.phone).length;
+  document.getElementById("stuAddr").textContent=allStudents.filter(s=>s.address).length;
+  renderTable(allStudents);
+}
+function renderTable(data){
+  const tb=document.getElementById("tbody");
+  if(!data.length){tb.innerHTML='<tr class="empty-row"><td colspan="6">No students found.</td></tr>';return;}
+  tb.innerHTML=data.map((s,i)=>{
+    const col=COLORS[i%COLORS.length];
+    return `<tr>
+      <td style="color:var(--text-dim);font-weight:600">${i+1}</td>
+      <td><div class="stu-name-cell"><div class="stu-avatar" style="background:${col}">${getInitials(s.name)}</div><strong>${s.name}</strong></div></td>
+      <td>${s.email}</td><td>${s.phone||'—'}</td><td>${s.address||'—'}</td>
+      <td style="display:flex;gap:6px">
+        <button class="btn btn-warning btn-sm" onclick="openEdit(${s.student_id},'${s.name.replace(/'/g,"\\'")}','${s.email}','${s.phone||''}','${(s.address||'').replace(/'/g,"\\'")}')">✏ Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="del(${s.student_id})">🗑</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function filterTable(){const q=document.getElementById("searchInput").value.toLowerCase();renderTable(allStudents.filter(s=>(s.name+s.email+(s.phone||'')+(s.address||'')).toLowerCase().includes(q)));}
+async function addStudent(){
+  const name=document.getElementById("name").value.trim(),email=document.getElementById("email").value.trim(),phone=document.getElementById("phone").value.trim(),address=document.getElementById("address").value.trim();
+  if(!name||!email){showAlert("❌ Name and Email are required!","error");return;}
+  const r=await(await fetch(API+"/students",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,phone,address})})).json();
+  if(r.success){showAlert("✅ Student added!","success");clearForm();load();}else showAlert("❌ "+(r.message||r.error),"error");
+}
+async function del(id){
+  if(!confirm("Delete this student?")) return;
+  const r=await(await fetch(API+"/students/"+id,{method:"DELETE"})).json();
+  if(r.success){showAlert("✅ Deleted.","success");load();}else showAlert("❌ "+r.message,"error");
+}
+function openEdit(id,name,email,phone,address){
+  document.getElementById("edit_id").value=id;document.getElementById("edit_name").value=name;
+  document.getElementById("edit_email").value=email;document.getElementById("edit_phone").value=phone;
+  document.getElementById("edit_address").value=address;document.getElementById("editModal").classList.add("open");
+}
+async function saveEdit(){
+  const id=document.getElementById("edit_id").value,name=document.getElementById("edit_name").value.trim(),email=document.getElementById("edit_email").value.trim(),phone=document.getElementById("edit_phone").value.trim(),address=document.getElementById("edit_address").value.trim();
+  if(!name||!email){showAlert("❌ Name and Email required!","error");return;}
+  const r=await(await fetch(API+"/students/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,phone,address})})).json();
+  if(r.success){showAlert("✅ Updated!","success");closeModal();load();}else showAlert("❌ "+r.message,"error");
+}
+function closeModal(){document.getElementById("editModal").classList.remove("open");}
+function clearForm(){["name","email","phone","address"].forEach(id=>document.getElementById(id).value="");}
+window.onload=load;
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Enrollments – EduNexus</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:200;align-items:center;justify-content:center;}
+    .modal-overlay.open{display:flex;}
+    .modal{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px;width:380px;max-width:calc(100vw - 40px);animation:fadeUp 0.25s ease;}
+    .modal-title{font-family:var(--font-head);font-size:1.05rem;font-weight:700;margin-bottom:20px;}
+    .modal-actions{display:flex;gap:10px;margin-top:18px;justify-content:flex-end;}
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">🎓</div>
+      <div class="brand-text"><div class="brand-name">EduNexus</div><div class="brand-sub">Admin Panel</div></div>
+    </div>
+    <nav>
+      <div class="sidebar-section">Main Menu</div>
+      <a href="index.html"><span class="nav-icon">🏠</span> Dashboard</a>
+      <a href="students.html"><span class="nav-icon">🎓</span> Students</a>
+      <a href="instructors.html"><span class="nav-icon">👨‍🏫</span> Instructors</a>
+      <a href="courses.html"><span class="nav-icon">📖</span> Courses</a>
+      <a href="enrollments.html" class="active"><span class="nav-icon">📋</span> Enrollments</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="advanced.html"><span class="nav-icon">🔬</span> SQL Queries</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="login.html" onclick="localStorage.removeItem('lcms_user');localStorage.removeItem('lcms_admin')">🚪 Logout</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title">Enrollments</div>
+        <div class="page-subtitle">Manage student course enrollments</div>
+      </div>
+    </div>
+
+    <div id="alert" class="alert"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-icon">➕</div> Enroll a Student</div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label>Student *</label>
+          <select id="student_id"><option value="">-- Select Student --</option></select>
+        </div>
+        <div class="form-group"><label>Course *</label>
+          <select id="course_id"><option value="">-- Select Course --</option></select>
+        </div>
+        <div class="form-group"><label>Enrollment Date *</label>
+          <input type="date" id="enrollment_date"/>
+        </div>
+        <div class="form-group"><label>Status</label>
+          <select id="status">
+            <option value="Active">Active</option>
+            <option value="Completed">Completed</option>
+            <option value="Dropped">Dropped</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-primary" onclick="enroll()">📋 Enroll Student</button>
+        <button class="btn btn-gray" onclick="clearForm()">✖ Clear</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-icon">📋</div> All Enrollments</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Student</th><th>Course</th><th>Fee</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="tbody"><tr class="empty-row"><td colspan="7">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="statusModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Update Enrollment Status</div>
+    <input type="hidden" id="edit_id"/>
+    <div class="form-group">
+      <label>Status</label>
+      <select id="edit_status">
+        <option value="Active">Active</option>
+        <option value="Completed">Completed</option>
+        <option value="Dropped">Dropped</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-gray" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStatus()">💾 Update</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API="http://localhost:3000/api";
+  const _u=JSON.parse(localStorage.getItem("lcms_user")||'{}'); if(!_u||_u.role!=="admin"){location.href="login.html";}
+  document.getElementById("enrollment_date").value=new Date().toISOString().slice(0,10);
+  function showAlert(msg,type){const el=document.getElementById("alert");el.textContent=msg;el.className="alert alert-"+type;el.style.display="block";setTimeout(()=>el.style.display="none",3500);}
+  async function loadDropdowns(){
+    const [sr,cr]=await Promise.all([fetch(API+"/students").then(r=>r.json()),fetch(API+"/courses").then(r=>r.json())]);
+    const ss=document.getElementById("student_id");
+    sr.data.forEach(s=>{const o=document.createElement("option");o.value=s.student_id;o.textContent=s.name;ss.appendChild(o);});
+    const cs=document.getElementById("course_id");
+    cr.data.forEach(c=>{const o=document.createElement("option");o.value=c.course_id;o.textContent=c.course_name+" (₹"+Number(c.fee).toLocaleString()+")";cs.appendChild(o);});
+  }
+  async function load(){
+    const r=await (await fetch(API+"/enrollments")).json();
+    const tb=document.getElementById("tbody");
+    if(!r.data||!r.data.length){tb.innerHTML='<tr class="empty-row"><td colspan="7">No enrollments yet.</td></tr>';return;}
+    tb.innerHTML=r.data.map((e,i)=>`
+      <tr>
+        <td>${i+1}</td>
+        <td><strong>${e.student_name}</strong></td>
+        <td>${e.course_name}</td>
+        <td>₹${Number(e.fee).toLocaleString()}</td>
+        <td>${e.enrollment_date?e.enrollment_date.slice(0,10):"–"}</td>
+        <td><span class="badge badge-${e.status.toLowerCase()}">${e.status}</span></td>
+        <td style="display:flex;gap:6px;">
+          <button class="btn btn-warning btn-sm" onclick="openStatus(${e.enrollment_id},'${e.status}')">✏️ Status</button>
+          <button class="btn btn-danger btn-sm" onclick="del(${e.enrollment_id})">🗑 Remove</button>
+        </td>
+      </tr>`).join("");
+  }
+  async function enroll(){
+    const student_id=document.getElementById("student_id").value;
+    const course_id=document.getElementById("course_id").value;
+    const enrollment_date=document.getElementById("enrollment_date").value;
+    const status=document.getElementById("status").value;
+    if(!student_id||!course_id||!enrollment_date){showAlert("❌ All fields required!","error");return;}
+    const r=await (await fetch(API+"/enrollments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({student_id,course_id,enrollment_date,status})})).json();
+    if(r.success){showAlert("✅ Student enrolled!","success");clearForm();load();}
+    else showAlert("❌ "+(r.message||r.error),"error");
+  }
+  async function del(id){
+    if(!confirm("Remove this enrollment?")) return;
+    const r=await (await fetch(API+"/enrollments/"+id,{method:"DELETE"})).json();
+    if(r.success){showAlert("✅ Enrollment removed!","success");load();}
+    else showAlert("❌ "+r.message,"error");
+  }
+  function openStatus(id,status){document.getElementById("edit_id").value=id;document.getElementById("edit_status").value=status;document.getElementById("statusModal").classList.add("open");}
+  async function saveStatus(){
+    const id=document.getElementById("edit_id").value;
+    const status=document.getElementById("edit_status").value;
+    const r=await (await fetch(API+"/enrollments/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})})).json();
+    if(r.success){showAlert("✅ Status updated!","success");closeModal();load();}
+    else showAlert("❌ "+r.message,"error");
+  }
+  function closeModal(){document.getElementById("statusModal").classList.remove("open");}
+  function clearForm(){document.getElementById("student_id").value="";document.getElementById("course_id").value="";document.getElementById("enrollment_date").value=new Date().toISOString().slice(0,10);document.getElementById("status").value="Active";}
+  window.onload=async function(){await loadDropdowns();load();};
+</script>
+</body>
+</html>

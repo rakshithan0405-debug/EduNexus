@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>SQL Queries – EduNexus</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .query-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+    .query-btn-card {
+      background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius);
+      padding:16px; cursor:pointer; transition:var(--transition);
+    }
+    .query-btn-card:hover {
+      border-color:rgba(124,58,237,0.4); background:rgba(124,58,237,0.05);
+      transform:translateY(-2px); box-shadow:0 6px 24px rgba(0,0,0,0.3);
+    }
+    .query-btn-card h4 { font-size:0.88rem; font-weight:600; color:var(--text); margin:8px 0 4px; }
+    .query-btn-card p  { font-size:0.76rem; color:var(--text-dim); line-height:1.5; }
+    .tag {
+      display:inline-block; padding:2px 8px; border-radius:99px;
+      font-size:0.68rem; font-weight:700; letter-spacing:0.05em;
+    }
+    .tag-join    { background:rgba(124,58,237,0.15); color:var(--p-lt); }
+    .tag-group   { background:rgba(20,184,166,0.12); color:var(--teal); }
+    .tag-agg     { background:rgba(245,158,11,0.12); color:var(--gold); }
+    .tag-sub     { background:rgba(168,85,247,0.12); color:#c084fc; }
+    .tag-view    { background:rgba(16,185,129,0.12); color:var(--green); }
+    .tag-proc    { background:rgba(244,63,94,0.12);  color:var(--rose); }
+    .tag-trigger { background:rgba(251,146,60,0.12); color:#fb923c; }
+
+    .section-label {
+      font-size:0.72rem; font-weight:700; letter-spacing:0.1em;
+      text-transform:uppercase; color:var(--text-dim);
+      padding:18px 0 10px; display:flex; align-items:center; gap:10px;
+    }
+    .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    .student-select-row { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-top:10px; }
+    .student-select-row select {
+      background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm);
+      padding:9px 13px; color:var(--text); font-family:var(--font); font-size:0.85rem; outline:none;
+      transition:var(--transition); min-width:200px;
+    }
+    .student-select-row select:focus { border-color:var(--p); box-shadow:0 0 0 3px rgba(124,58,237,0.12); }
+    .student-select-row select option { background:var(--bg3); }
+
+    /* Result Area */
+    .result-area {
+      display:none; margin-top:20px;
+      background:var(--bg); border:1px solid var(--border); border-radius:var(--radius);
+      overflow:hidden;
+    }
+    .result-header {
+      background:var(--bg2); padding:12px 18px;
+      display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid var(--border);
+    }
+    .result-header span { color:var(--text-muted); font-size:0.78rem; font-family:var(--font-mono); }
+    .result-header button {
+      background:none; border:1px solid var(--border); color:var(--text-dim);
+      padding:4px 10px; border-radius:5px; cursor:pointer; font-size:0.75rem; transition:var(--transition);
+    }
+    .result-header button:hover { color:var(--text); border-color:rgba(255,255,255,0.2); }
+    .result-table-wrap { overflow-x:auto; padding:14px; max-height:400px; overflow-y:auto; }
+    .result-table { width:100%; border-collapse:collapse; font-size:0.8rem; }
+    .result-table th { background:var(--bg2); color:#7dd3fc; padding:9px 12px; text-align:left; font-family:var(--font-mono); white-space:nowrap; border-bottom:1px solid var(--border); position:sticky; top:0; }
+    .result-table td { color:var(--text-muted); padding:8px 12px; border-bottom:1px solid rgba(255,255,255,0.03); font-family:var(--font-mono); white-space:nowrap; }
+    .result-table tr:hover td { background:rgba(255,255,255,0.02); }
+    .result-info { padding:10px 18px 14px; }
+    .result-info .row-count { color:var(--green); font-size:0.78rem; font-family:var(--font-mono); }
+    .single-result { padding:18px; }
+    .single-result .kv { display:flex; gap:10px; margin-bottom:8px; align-items:center; }
+    .single-result .kv .k { color:#7dd3fc; font-family:var(--font-mono); font-size:0.8rem; min-width:180px; }
+    .single-result .kv .v { color:#4ade80; font-family:var(--font-mono); font-size:0.9rem; font-weight:600; }
+    .loading-spin { text-align:center; padding:30px; color:var(--text-dim); font-size:0.85rem; }
+    .info-banner {
+      background:rgba(124,58,237,0.07); border:1px solid rgba(124,58,237,0.18);
+      border-radius:var(--radius-sm); padding:12px 16px; margin-bottom:20px;
+      font-size:0.84rem; color:var(--text-muted); line-height:1.6;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">🎓</div>
+      <div class="brand-text"><div class="brand-name">EduNexus</div><div class="brand-sub">Admin Panel</div></div>
+    </div>
+    <nav>
+      <div class="sidebar-section">Main Menu</div>
+      <a href="index.html"><span class="nav-icon">🏠</span> Dashboard</a>
+      <a href="students.html"><span class="nav-icon">🎓</span> Students</a>
+      <a href="instructors.html"><span class="nav-icon">👨‍🏫</span> Instructors</a>
+      <a href="courses.html"><span class="nav-icon">📖</span> Courses</a>
+      <a href="enrollments.html"><span class="nav-icon">📋</span> Enrollments</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="advanced.html" class="active"><span class="nav-icon">🔬</span> SQL Queries</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="login.html" onclick="localStorage.removeItem('lcms_user');localStorage.removeItem('lcms_admin')">🚪 Logout</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title">SQL Query Lab</div>
+        <div class="page-subtitle">Live queries — JOINs, Aggregates, Subqueries, Views, Procedures, Functions & Triggers</div>
+      </div>
+    </div>
+
+    <div class="info-banner">
+      🔬 Click any card below to run its SQL query against your live MySQL database. Results appear instantly below.
+    </div>
+
+    <!-- JOINS -->
+    <div class="card">
+      <div class="section-label">🔗 JOIN Queries</div>
+      <div class="query-grid">
+        <div class="query-btn-card" onclick="run('join-all','JOIN: Students + Courses + Instructors')">
+          <span class="tag tag-join">JOIN</span>
+          <h4>Full Enrollment Details</h4>
+          <p>3-table JOIN — students, courses, instructors combined</p>
+        </div>
+        <div class="query-btn-card" onclick="run('view-enrollments','VIEW: vw_enrollment_details')">
+          <span class="tag tag-view">VIEW</span>
+          <h4>Enrollment View</h4>
+          <p>Uses vw_enrollment_details (pre-built JOIN view)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- GROUP BY -->
+    <div class="card">
+      <div class="section-label">📊 GROUP BY + Aggregate Functions</div>
+      <div class="query-grid">
+        <div class="query-btn-card" onclick="run('group-by-course','GROUP BY: Enrollments per Course')">
+          <span class="tag tag-group">GROUP BY</span>
+          <h4>Enrollments per Course</h4>
+          <p>COUNT with GROUP BY — shows active/completed/dropped breakdown</p>
+        </div>
+        <div class="query-btn-card" onclick="run('fee-stats','AGGREGATE: MAX, MIN, AVG, SUM of Fees')">
+          <span class="tag tag-agg">AGGREGATE</span>
+          <h4>Fee Statistics</h4>
+          <p>MAX, MIN, AVG, SUM on course fee column</p>
+        </div>
+        <div class="query-btn-card" onclick="run('having-popular','HAVING: Popular Courses')">
+          <span class="tag tag-group">HAVING</span>
+          <h4>Popular Courses</h4>
+          <p>GROUP BY + HAVING to filter courses with more than 1 enrolment</p>
+        </div>
+        <div class="query-btn-card" onclick="run('view-student-summary','VIEW: vw_student_summary')">
+          <span class="tag tag-view">VIEW</span>
+          <h4>Student Summary View</h4>
+          <p>Per-student enrollment counts using GROUP BY inside a view</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUBQUERIES -->
+    <div class="card">
+      <div class="section-label">🔎 Nested / Sub-Queries</div>
+      <div class="query-grid">
+        <div class="query-btn-card" onclick="run('subquery-multi-enrolled','SUBQUERY: Students in multiple courses')">
+          <span class="tag tag-sub">SUBQUERY</span>
+          <h4>Multi-Enrolled Students</h4>
+          <p>WHERE student_id IN (SELECT … GROUP BY … HAVING COUNT &gt; 1)</p>
+        </div>
+        <div class="query-btn-card" onclick="run('subquery-not-enrolled','SUBQUERY: Students not enrolled anywhere')">
+          <span class="tag tag-sub">SUBQUERY</span>
+          <h4>Unenrolled Students</h4>
+          <p>WHERE student_id NOT IN (SELECT DISTINCT student_id …)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEWS -->
+    <div class="card">
+      <div class="section-label">👁 Views</div>
+      <div class="query-grid">
+        <div class="query-btn-card" onclick="run('view-revenue','VIEW: vw_revenue_by_course')">
+          <span class="tag tag-view">VIEW</span>
+          <h4>Revenue by Course</h4>
+          <p>Gross revenue and lost revenue per course</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- STORED PROCEDURES -->
+    <div class="card">
+      <div class="section-label">⚙️ Stored Procedures</div>
+      <div class="query-grid">
+        <div class="query-btn-card" onclick="run('proc-course-summary','PROCEDURE: sp_course_summary()')">
+          <span class="tag tag-proc">PROCEDURE</span>
+          <h4>Course Summary</h4>
+          <p>CALL sp_course_summary() — returns enrollments + revenue per course</p>
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <div style="font-size:0.78rem;color:var(--text-muted);font-weight:600;margin-bottom:6px;">PROCEDURE: sp_get_student_report(student_id)</div>
+        <div class="student-select-row">
+          <select id="proc_student_id"><option value="">-- Select Student --</option></select>
+          <button class="btn btn-purple" onclick="runStudentReport()">▶ Run Student Report</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FUNCTIONS -->
+    <div class="card">
+      <div class="section-label">🧮 Stored Functions</div>
+      <div style="margin-bottom:16px;">
+        <div style="font-size:0.78rem;color:var(--text-muted);font-weight:600;margin-bottom:6px;">fn_student_course_count(student_id)</div>
+        <div class="student-select-row">
+          <select id="fn_student_id"><option value="">-- Select Student --</option></select>
+          <button class="btn btn-primary" onclick="runFnCourseCount()">▶ Count Active Courses</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:0.78rem;color:var(--text-muted);font-weight:600;margin-bottom:6px;">fn_course_revenue(course_id)</div>
+        <div class="student-select-row">
+          <select id="fn_course_id"><option value="">-- Select Course --</option></select>
+          <button class="btn btn-primary" onclick="runFnRevenue()">▶ Get Course Revenue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRIGGER -->
+    <div class="card">
+      <div class="section-label">⚡ Trigger Audit Log</div>
+      <div class="query-grid">
+        <div class="query-btn-card" onclick="run('trigger-log','TRIGGER LOG: All audit events')">
+          <span class="tag tag-trigger">TRIGGER</span>
+          <h4>Trigger Audit Log</h4>
+          <p>All events recorded by INSERT/DELETE triggers on enrollments &amp; students</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT AREA -->
+    <div id="resultArea" class="result-area">
+      <div class="result-header">
+        <span id="resultTitle">Query Result</span>
+        <button onclick="closeResult()">✖ Close</button>
+      </div>
+      <div id="resultBody"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+  const API="http://localhost:3000/api";
+  const _u=JSON.parse(localStorage.getItem("lcms_user")||'{}'); if(!_u||_u.role!=="admin"){location.href="login.html";}
+
+  window.onload=async function(){
+    const [sr,cr]=await Promise.all([fetch(API+"/students").then(r=>r.json()),fetch(API+"/courses").then(r=>r.json())]);
+    ["proc_student_id","fn_student_id"].forEach(id=>{
+      const sel=document.getElementById(id);
+      sr.data.forEach(s=>{const o=document.createElement("option");o.value=s.student_id;o.textContent=s.name;sel.appendChild(o);});
+    });
+    const cs=document.getElementById("fn_course_id");
+    cr.data.forEach(c=>{const o=document.createElement("option");o.value=c.course_id;o.textContent=c.course_name;cs.appendChild(o);});
+  };
+
+  async function run(endpoint,title){
+    showLoading(title);
+    try{
+      const r=await (await fetch(API+"/advanced/"+endpoint)).json();
+      if(r.success) renderTable(r.data,title);
+      else showError(r.message);
+    }catch(e){showError(e.message);}
+  }
+
+  async function runStudentReport(){
+    const id=document.getElementById("proc_student_id").value;
+    if(!id){alert("Please select a student!");return;}
+    showLoading("PROCEDURE: sp_get_student_report("+id+")");
+    try{
+      const r=await (await fetch(API+"/advanced/proc-student-report/"+id)).json();
+      if(!r.success){showError(r.message);return;}
+      const body=document.getElementById("resultBody");
+      document.getElementById("resultTitle").textContent="PROCEDURE: sp_get_student_report("+id+")";
+      let html='<div class="single-result"><p style="color:#7dd3fc;font-family:monospace;font-size:0.78rem;margin-bottom:12px;">── Student Info ──</p>';
+      const info=r.info;
+      if(info){
+        [["student_id",info.student_id],["name",info.name],["email",info.email],["phone",info.phone||"-"],["address",info.address||"-"]].forEach(([k,v])=>{
+          html+=`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+        });
+      }
+      html+='<p style="color:#7dd3fc;font-family:monospace;font-size:0.78rem;margin:14px 0 10px;">── Enrolled Courses ──</p>';
+      body.innerHTML=html+"</div>";
+      if(r.courses&&r.courses.length) body.innerHTML+='<div class="result-table-wrap">'+buildTable(r.courses)+'</div>';
+      if(r.summary){
+        body.innerHTML+='<div class="single-result"><p style="color:#7dd3fc;font-family:monospace;font-size:0.78rem;margin-bottom:10px;">── Summary ──</p>';
+        [["total_courses",r.summary.total_courses],["total_fees_paid","₹"+Number(r.summary.total_fees_paid||0).toLocaleString()]].forEach(([k,v])=>{
+          body.innerHTML+=`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+        });
+        body.innerHTML+='</div>';
+      }
+      body.innerHTML+='<div class="result-info"><span class="row-count">✅ Report loaded</span></div>';
+      document.getElementById("resultArea").style.display="block";
+      document.getElementById("resultArea").scrollIntoView({behavior:"smooth",block:"start"});
+    }catch(e){showError(e.message);}
+  }
+
+  async function runFnCourseCount(){
+    const id=document.getElementById("fn_student_id").value;
+    if(!id){alert("Please select a student!");return;}
+    showLoading("FUNCTION: fn_student_course_count("+id+")");
+    try{
+      const r=await (await fetch(API+"/advanced/fn-course-count/"+id)).json();
+      if(r.success) renderSingle({[`fn_student_course_count(${id})`]:r.data.active_courses+" active courses"},"FUNCTION: fn_student_course_count");
+    }catch(e){showError(e.message);}
+  }
+
+  async function runFnRevenue(){
+    const id=document.getElementById("fn_course_id").value;
+    if(!id){alert("Please select a course!");return;}
+    showLoading("FUNCTION: fn_course_revenue("+id+")");
+    try{
+      const r=await (await fetch(API+"/advanced/fn-revenue/"+id)).json();
+      if(r.success) renderSingle({[`fn_course_revenue(${id})`]:"₹"+Number(r.data.revenue).toLocaleString()},"FUNCTION: fn_course_revenue");
+      else showError(r.message);
+    }catch(e){showError(e.message);}
+  }
+
+  function showLoading(title){
+    const area=document.getElementById("resultArea");
+    document.getElementById("resultTitle").textContent=title;
+    document.getElementById("resultBody").innerHTML='<div class="loading-spin">⏳ Running query…</div>';
+    area.style.display="block";
+    area.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function showError(msg){
+    document.getElementById("resultBody").innerHTML=`<div class="single-result"><p style="color:#f87171;font-family:monospace;font-size:0.85rem;">❌ Error: ${msg}</p></div>`;
+  }
+  function renderTable(rows,title){
+    if(!rows||!rows.length){
+      document.getElementById("resultBody").innerHTML='<div class="single-result"><p style="color:#94a3b8;font-family:monospace;font-size:0.85rem;">✅ Query ran successfully. No rows returned.</p></div>';
+      return;
+    }
+    document.getElementById("resultBody").innerHTML=
+      '<div class="result-table-wrap">'+buildTable(rows)+'</div>'+
+      `<div class="result-info"><span class="row-count">✅ ${rows.length} row${rows.length!==1?"s":""} returned</span></div>`;
+  }
+  function buildTable(rows){
+    const cols=Object.keys(rows[0]);
+    let h='<table class="result-table"><thead><tr>'+cols.map(c=>`<th>${c}</th>`).join("")+"</tr></thead><tbody>";
+    rows.forEach(r=>{h+="<tr>"+cols.map(c=>`<td>${r[c]===null||r[c]===undefined?"NULL":r[c]}</td>`).join("")+"</tr>";});
+    return h+"</tbody></table>";
+  }
+  function renderSingle(obj){
+    let html='<div class="single-result">';
+    Object.entries(obj).forEach(([k,v])=>{html+=`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;});
+    html+='</div><div class="result-info"><span class="row-count">✅ Function returned successfully</span></div>';
+    document.getElementById("resultBody").innerHTML=html;
+  }
+  function closeResult(){document.getElementById("resultArea").style.display="none";}
+</script>
+</body>
+</html>

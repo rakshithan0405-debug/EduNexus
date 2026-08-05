@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Student Portal – EduNexus</title>
+<link rel="stylesheet" href="styles.css"/>
+<style>
+  .course-meta { font-size:0.78rem; color:var(--text-muted); margin-bottom:12px; display:flex; flex-wrap:wrap; gap:6px; }
+  .course-meta span { background:var(--bg2); border:1px solid var(--border); border-radius:99px; padding:2px 10px; }
+  .enroll-btn {
+    background:var(--p); color:#fff; border:none; padding:9px 16px;
+    border-radius:var(--radius-sm); font-size:0.83rem; font-weight:600;
+    cursor:pointer; width:100%; transition:var(--transition);
+  }
+  .enroll-btn:hover { background:var(--p-dk); }
+  .enroll-btn:disabled { background:var(--text-dim); cursor:not-allowed; }
+  .enrolled-tag {
+    background:rgba(16,185,129,0.1); color:var(--green);
+    border:1px solid rgba(16,185,129,0.2); border-radius:var(--radius-sm);
+    padding:8px 12px; font-size:0.82rem; font-weight:600;
+    text-align:center;
+  }
+  .toast {
+    position:fixed; bottom:24px; right:24px; z-index:999;
+    background:var(--card2); border:1px solid var(--border);
+    color:var(--text); padding:12px 20px; border-radius:var(--radius-sm);
+    font-size:0.85rem; font-weight:500; box-shadow:var(--shadow);
+    animation:slideUp 0.3s ease;
+    display:none;
+  }
+  @keyframes slideUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<div class="wrapper" style="flex-direction:column;padding:0;">
+
+  <!-- Header -->
+  <div style="background:var(--sidebar);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="brand-logo">🎓</div>
+      <div>
+        <div class="brand-name" style="font-family:var(--font-head);font-size:1rem;font-weight:700;">EduNexus</div>
+        <div style="font-size:0.7rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.06em;">Student Portal</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="text-align:right;">
+        <div style="font-size:0.88rem;font-weight:600;" id="portalName">Student</div>
+        <div style="font-size:0.75rem;color:var(--text-dim);" id="portalEmail"></div>
+      </div>
+      <button class="logout-btn" onclick="logout()">🚪 Logout</button>
+    </div>
+  </div>
+
+  <div style="padding:28px 36px;flex:1;">
+
+    <div class="section-tabs">
+      <div class="section-tab active" id="tab-courses" onclick="showTab('courses')">📖 Browse Courses</div>
+      <div class="section-tab" id="tab-my" onclick="showTab('my')">📋 My Enrollments</div>
+    </div>
+
+    <!-- Browse Courses -->
+    <div class="tab-panel active" id="panel-courses">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-title-icon">📖</div> Available Courses</div>
+        </div>
+        <div class="course-grid" id="courseGrid">
+          <p style="color:var(--text-dim);font-size:0.85rem;">Loading courses…</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- My Enrollments -->
+    <div class="tab-panel" id="panel-my">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-title-icon">📋</div> My Enrollments</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Course</th><th>Duration</th><th>Fee</th><th>Instructor</th><th>Date</th><th>Status</th></tr>
+            </thead>
+            <tbody id="myEnrollmentsBody">
+              <tr class="empty-row"><td colspan="7">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API = "http://localhost:3000/api";
+  const user = JSON.parse(localStorage.getItem("lcms_user") || '{}');
+  if (!user || user.role !== "student") { location.href = "login.html"; }
+
+  document.getElementById("portalName").textContent  = user.name  || "Student";
+  document.getElementById("portalEmail").textContent = user.email || "";
+
+  const myEnrolledCourseIds = new Set();
+
+  function showTab(tab) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".section-tab").forEach(t => t.classList.remove("active"));
+    document.getElementById("panel-" + tab).classList.add("active");
+    document.getElementById("tab-" + tab).classList.add("active");
+    if (tab === "my") loadMyEnrollments();
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.style.display = "block";
+    setTimeout(() => el.style.display = "none", 3000);
+  }
+
+  function logout() {
+    localStorage.removeItem("lcms_user");
+    localStorage.removeItem("lcms_admin");
+    location.href = "login.html";
+  }
+
+  async function loadCourses() {
+    const myNames = new Set();
+    try {
+      const myR = await fetch(API + "/enrollments/student/" + user.student_id);
+      const myD = await myR.json();
+      if (myD.success) myD.data.forEach(e => myNames.add(e.course_name));
+    } catch(e) {}
+
+    try {
+      const r = await fetch(API + "/courses");
+      const d = await r.json();
+      const grid = document.getElementById("courseGrid");
+      if (!d.success || !d.data.length) { grid.innerHTML = "<p style='color:var(--text-dim)'>No courses available.</p>"; return; }
+      grid.innerHTML = d.data.map(c => {
+        const enrolled = myNames.has(c.course_name);
+        return `
+          <div class="course-card">
+            <h3>📖 ${c.course_name}</h3>
+            <div class="course-meta">
+              <span>⏱ ${c.duration}</span>
+              <span>₹${Number(c.fee).toLocaleString()}</span>
+              <span>👨‍🏫 ${c.instructor_name || "Unassigned"}</span>
+            </div>
+            ${enrolled
+              ? `<div class="enrolled-tag">✅ Already Enrolled</div>`
+              : `<button class="enroll-btn" onclick="enrollNow(${c.course_id}, '${c.course_name.replace(/'/g,"\\'")}', this)">Enroll Now →</button>`
+            }
+          </div>`;
+      }).join("");
+    } catch(e) {
+      document.getElementById("courseGrid").innerHTML = "<p style='color:var(--rose)'>Error loading courses.</p>";
+    }
+  }
+
+  async function enrollNow(course_id, course_name, btn) {
+    btn.disabled = true;
+    btn.textContent = "Enrolling…";
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const r = await fetch(API + "/enrollments", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({student_id:user.student_id, course_id, enrollment_date:today, status:"Active"})
+      });
+      const d = await r.json();
+      if (d.success) {
+        btn.replaceWith(Object.assign(document.createElement("div"), {className:"enrolled-tag", textContent:"✅ Enrolled!"}));
+        toast("🎉 Enrolled in " + course_name + "!");
+      } else {
+        btn.disabled = false; btn.textContent = "Enroll Now →";
+        toast("❌ " + (d.message || d.error));
+      }
+    } catch(e) {
+      btn.disabled = false; btn.textContent = "Enroll Now →";
+      toast("❌ Server error.");
+    }
+  }
+
+  async function loadMyEnrollments() {
+    const tb = document.getElementById("myEnrollmentsBody");
+    tb.innerHTML = '<tr class="empty-row"><td colspan="7">Loading…</td></tr>';
+    try {
+      const r = await fetch(API + "/enrollments/student/" + user.student_id);
+      const d = await r.json();
+      if (!d.success || !d.data.length) {
+        tb.innerHTML = '<tr class="empty-row"><td colspan="7">No enrollments yet. Browse courses to enroll!</td></tr>'; return;
+      }
+      tb.innerHTML = d.data.map((e, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><strong>${e.course_name}</strong></td>
+          <td>${e.duration}</td>
+          <td>₹${Number(e.fee).toLocaleString()}</td>
+          <td>${e.instructor_name || "—"}</td>
+          <td>${e.enrollment_date ? e.enrollment_date.slice(0,10) : "—"}</td>
+          <td><span class="badge badge-${e.status.toLowerCase()}">${e.status}</span></td>
+        </tr>`).join("");
+    } catch(e) {
+      tb.innerHTML = '<tr class="empty-row"><td colspan="7">Error loading enrollments.</td></tr>';
+    }
+  }
+
+  loadCourses();
+</script>
+</body>
+</html>
